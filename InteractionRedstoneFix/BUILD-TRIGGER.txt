@@ -1,0 +1,1 @@
+Build requested on 2026-12-11. Compile with the real Paper 26.4 API and JDK 25; do not use placeholder Bukkit classes.

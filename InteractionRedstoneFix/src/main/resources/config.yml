@@ -1,0 +1,16 @@
+# InteractionRedstoneFix 1.2.0 - Paper 26.4
+# WARNING: These options can bypass protection plugins that cancel Bukkit/Paper events.
+interactions:
+  restore-cancelled-events: true
+  override-paper-block-lock-check: true
+  process-offhand-block-use: false
+
+pistons:
+  restore-cancelled-events: true
+  restore-redstone-physics: true
+  resync-client-block-states: true
+  resync-delay-ticks: 2
+  second-resync-delay-ticks: 4
+
+debug-pistons: false
+register-last: true

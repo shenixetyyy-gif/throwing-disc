@@ -1,0 +1,16 @@
+name: InteractionRedstoneFix
+version: 1.2.0
+main: dev.shen.interactionfix.InteractionRedstoneFix
+api-version: '26.4'
+load: POSTWORLD
+author: OpenAI
+description: Restores cancelled player block interactions and resynchronizes piston/redstone block states on Paper 26.4.
+commands:
+  irfix:
+    description: InteractionRedstoneFix diagnostics and client block-state repair.
+    usage: /irfix [status|watch <player|off>|sync [radius]|reload]
+    permission: interactionredstonefix.admin
+permissions:
+  interactionredstonefix.admin:
+    description: Allows InteractionRedstoneFix administration commands.
+    default: op

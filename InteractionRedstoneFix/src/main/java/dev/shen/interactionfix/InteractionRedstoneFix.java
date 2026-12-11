@@ -52,7 +52,7 @@ public final class InteractionRedstoneFix extends JavaPlugin implements Listener
         if (getConfig().getBoolean("register-last", true)) {
             getServer().getScheduler().runTaskLater(this, () -> {
                 if (!isEnabled()) return;
-                HandlerList.unregisterAll(this);
+                HandlerList.unregisterAll((Listener) this);
                 getServer().getPluginManager().registerEvents(this, this);
                 getLogger().info("Registered interaction recovery listeners after other startup listeners.");
             }, 1L);
@@ -63,7 +63,7 @@ public final class InteractionRedstoneFix extends JavaPlugin implements Listener
 
     @Override
     public void onDisable() {
-        HandlerList.unregisterAll(this);
+        HandlerList.unregisterAll((Listener) this);
         pending.clear();
         repairQueued = false;
     }

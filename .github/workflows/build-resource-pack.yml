@@ -1,0 +1,106 @@
+name: Build and publish ThrowingDisc resource pack
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-resource-pack.yml"
+      - "ThrowingDisc-ResourcePack-26.3-Verified.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  build-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Upgrade pack metadata and validate assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import hashlib
+          import json
+
+          source = Path("ThrowingDisc-ResourcePack-26.3-Verified.zip")
+          target = Path("ThrowingDisc-ResourcePack-26.4-Verified.zip")
+          if not source.is_file():
+              raise SystemExit(f"Missing source pack: {source}")
+
+          with ZipFile(source, "r") as zin:
+              bad = zin.testzip()
+              if bad:
+                  raise SystemExit(f"Source ZIP CRC failure: {bad}")
+              infos = zin.infolist()
+              if "pack.mcmeta" not in zin.namelist():
+                  raise SystemExit("Source pack has no root pack.mcmeta")
+              entries = [(info, zin.read(info.filename)) for info in infos]
+
+          updated = []
+          for info, data in entries:
+              if info.filename == "pack.mcmeta":
+                  metadata = json.loads(data.decode("utf-8"))
+                  pack = metadata.get("pack")
+                  if not isinstance(pack, dict):
+                      raise SystemExit("Invalid pack.mcmeta: missing pack object")
+                  pack["min_format"] = [97, 1]
+                  pack["max_format"] = 104
+                  data = (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+              elif info.filename.lower().endswith(".json"):
+                  json.loads(data.decode("utf-8"))
+              updated.append((info, data))
+
+          with ZipFile(target, "w", allowZip64=True) as zout:
+              for info, data in updated:
+                  zout.writestr(info, data, compress_type=info.compress_type, compresslevel=9)
+
+          with ZipFile(target, "r") as check:
+              bad = check.testzip()
+              if bad:
+                  raise SystemExit(f"Built ZIP CRC failure: {bad}")
+              names = check.namelist()
+              if names[0] != "pack.mcmeta":
+                  raise SystemExit("pack.mcmeta must be at the ZIP root and first in the archive")
+              meta = json.loads(check.read("pack.mcmeta").decode("utf-8"))
+              if meta["pack"].get("min_format") != [97, 1] or meta["pack"].get("max_format") != 104:
+                  raise SystemExit("Pack format range validation failed")
+              json_files = [name for name in names if name.lower().endswith(".json")]
+              for name in json_files:
+                  json.loads(check.read(name).decode("utf-8"))
+
+          sha1 = hashlib.sha1(target.read_bytes()).hexdigest()
+          readme = f"""# ThrowingDisc Resource Pack
+
+          Minecraft Java resource pack for **26.3 through 26.4**.
+
+          ## Download
+          [ThrowingDisc Resource Pack 26.4 (direct ZIP)](https://raw.githubusercontent.com/shenixetyyy-gif/throwing-disc/main/ThrowingDisc-ResourcePack-26.4-Verified.zip)
+
+          - Resource-pack format range: `[97, 1]` through `104`
+          - SHA-1: `{sha1}`
+          - Validation: ZIP CRC, root metadata, and all JSON assets checked by the build workflow.
+
+          The previous 26.3 archive is retained in this repository for rollback.
+          """
+          Path("README.md").write_text(readme, encoding="utf-8")
+          print(f"Built {target} ({target.stat().st_size} bytes)")
+          print(f"SHA-1: {sha1}")
+          print(f"JSON assets validated: {len(json_files)}")
+          PY
+      - name: Commit and publish updated archive
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ThrowingDisc-ResourcePack-26.4-Verified.zip README.md
+          if git diff --cached --quiet; then
+            echo "No resource-pack changes to publish."
+          else
+            git commit -m "Publish ThrowingDisc resource pack for Minecraft 26.4"
+            git push
+          fi

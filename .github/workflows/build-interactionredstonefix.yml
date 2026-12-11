@@ -1,0 +1,43 @@
+name: Build InteractionRedstoneFix (real Paper API)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "InteractionRedstoneFix/**"
+      - ".github/workflows/build-interactionredstonefix.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Build against official Paper 26.4 API
+        run: mvn -B -f InteractionRedstoneFix/pom.xml clean verify
+      - name: Verify JAR archive and plugin descriptor
+        run: |
+          JAR="InteractionRedstoneFix/target/InteractionRedstoneFix-1.2.0-Paper-26.4.jar"
+          test -s "$JAR"
+          unzip -t "$JAR"
+          unzip -p "$JAR" plugin.yml | grep -E '^(name: InteractionRedstoneFix|version: 1.2.0|main: dev.shen.interactionfix.InteractionRedstoneFix|api-version: .26.4.)$'
+          if unzip -l "$JAR" | grep -q 'org/bukkit/'; then
+            echo "ERROR: API classes must not be bundled in the plugin JAR"
+            exit 1
+          fi
+          sha256sum "$JAR"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InteractionRedstoneFix-1.2.0-Paper-26.4
+          path: InteractionRedstoneFix/target/InteractionRedstoneFix-1.2.0-Paper-26.4.jar
+          if-no-files-found: error
+          retention-days: 30
